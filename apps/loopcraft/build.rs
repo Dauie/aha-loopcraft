@@ -78,8 +78,8 @@ fn main() {
     }
     let mut res = winresource::WindowsResource::new();
     res.set_icon(build_channel::windows_icon_path(nightly))
-        .set("ProductName", if nightly { "LoopCraft Nightly" } else { "LoopCraft" })
-        .set("FileDescription", if nightly { "LoopCraft Nightly music workstation" } else { "LoopCraft music workstation" })
+        .set("ProductName", if nightly { "Aha Downbeat Nightly" } else { "Aha Downbeat" })
+        .set("FileDescription", if nightly { "Aha Downbeat Nightly music workstation" } else { "Aha Downbeat music workstation" })
         .set("CompanyName", "Learning Machines LLC")
         .set("LegalCopyright", "Copyright (c) 2026 ArtCraft Team and the LoopCraft contributors. MIT OR Apache-2.0.")
         .set("OriginalFilename", "loopcraft.exe")

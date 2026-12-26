@@ -754,7 +754,7 @@ fn tracks(app: &LoopcraftApp, current: &Value, key: &str, zero: &str) -> Vec<(St
 fn audio_page(app: &mut LoopcraftApp, ui: &mut Ui, current: &Value) {
     let listed = listed(&mut app.settings);
     let (outputs, inputs) = (devices("System default", &listed[0]), devices("System default", &listed[1]));
-    choice_row(app, ui, "settings.audio.output", "Output device", "output_device", current, &outputs, "The device LoopCraft plays through");
+    choice_row(app, ui, "settings.audio.output", "Output device", "output_device", current, &outputs, "The device Aha Downbeat plays through");
     choice_row(app, ui, "settings.audio.input", "Input device", "input_device", current, &inputs, "The device audio is recorded from");
     let sizes = numbers(&[0, 64, 128, 256, 512, 1024, 2048, 4096], "Device default", "frames");
     choice_row(app, ui, "settings.audio.buffer", "Buffer size", "buffer_size", current, &sizes, "Smaller is more immediate, larger is safer from crackle");
@@ -812,7 +812,7 @@ fn audio_page(app: &mut LoopcraftApp, ui: &mut Ui, current: &Value) {
 /// What is actually open, which is not always what was asked for; under it, the input.
 fn opened(app: &LoopcraftApp, ui: &mut Ui) {
     let (text, tone) = match (&app.settings.host, &app.settings.opened) {
-        (None, _) => ("This version of LoopCraft plays through the system's own output.\nAudio devices cannot be chosen here.".to_string(), None),
+        (None, _) => ("This version of Aha Downbeat plays through the system's own output.\nAudio devices cannot be chosen here.".to_string(), None),
         (_, Some(Ok(opened))) => (opened.clone(), Some(Tone::Good)),
         (_, Some(Err(e))) => (format!("No audio\n{e}"), Some(Tone::Bad)),
         (_, None) if app.settings.opening => ("Opening audio output…".to_string(), None),
@@ -1007,7 +1007,7 @@ fn midi_page(app: &mut LoopcraftApp, ui: &mut Ui, current: &Value) {
         .chain(enabled.iter().filter(|name| !connected.iter().any(|c| c == *name)).map(|name| (*name, false)))
         .collect();
     let about = match (&app.settings.midi, ports.is_empty()) {
-        (None, _) => "This version of LoopCraft has no MIDI input.",
+        (None, _) => "This version of Aha Downbeat has no MIDI input.",
         (_, true) => "No MIDI input ports found. Connect a keyboard, then rescan.",
         _ => "Input ports: the ones switched on are listened to",
     };
@@ -1573,9 +1573,9 @@ fn general_page(app: &mut LoopcraftApp, ui: &mut Ui, current: &Value) {
     let sounds: Vec<_> = ClickSound::ALL.iter().map(|sound| (format!("{sound:?}"), json!(sound))).collect();
     let hint = "What the metronome and the recording count-in click with";
     choice_row(app, ui, "settings.general.metronomeSound", "Metronome sound", "metronome_sound", current, &sounds, hint);
-    let hint = "When LoopCraft starts: open the project you last opened or saved, instead of a new one";
+    let hint = "When Aha Downbeat starts: open the project you last opened or saved, instead of a new one";
     lamp_row(app, ui, "settings.general.reopen", "Reopen last project", "reopen_last", current, hint);
-    let hint = "When LoopCraft starts without a project: show the welcome window (Help > Welcome)";
+    let hint = "When Aha Downbeat starts without a project: show the welcome window (Help > Welcome)";
     lamp_row(app, ui, "settings.general.welcome", "Welcome on start", "show_welcome", current, hint);
     let hint = "A double-click on a pattern opens the piano roll, even when the pattern is only steps (off: those open in the channel rack)";
     lamp_row(app, ui, "settings.general.alwaysPianoRoll", "Always open piano roll", "always_piano_roll", current, hint);

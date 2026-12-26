@@ -181,11 +181,11 @@ fn main() -> eframe::Result {
         frame.frame = Frame::Native;
     }
     let chrome = matches!(frame.frame, Frame::Integrated(_));
-    let app_title = if nightly { "LoopCraft Nightly" } else { "LoopCraft" };
+    let app_title = if nightly { "Aha Downbeat Nightly" } else { "Aha Downbeat" };
     let app_id = if nightly { build_flavor::NIGHTLY_APP_ID } else { build_flavor::APP_ID };
     let mut options = eframe::NativeOptions {
         viewport: egui::ViewportBuilder::default()
-            .with_title(app_title)
+            .with_title(if nightly { "Aha Downbeat Nightly" } else { "Aha Downbeat" })
             // Wayland and X11 match the window to the desktop entry by this id.
             .with_app_id(app_id)
             .with_icon(app_icon())
@@ -212,7 +212,7 @@ fn main() -> eframe::Result {
                 let ctx = cc.egui_ctx.clone();
                 loopcraft_ui_egui::SystemReader::start(move || ctx.request_repaint())
             };
-            let mut app = LoopcraftApp::new(session).install_framed(cc, system, frame)?.with_recovery();
+            let mut app = LoopcraftApp::new(session).with_studio_channel(nightly).install_framed(cc, system, frame)?.with_recovery();
             let (wake_in, wake_out) = (wake.clone(), wake.clone());
             app.attach_audio_recorder(Box::new(audio_in::CpalIn::new(input).with_clock(clock).with_waker(move || wake_in.wake())));
             app.attach_audio_settings(Box::new(audio.with_waker(move || wake_out.wake())));

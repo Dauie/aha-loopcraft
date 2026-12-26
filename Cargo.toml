@@ -87,6 +87,18 @@ opt-level = 3
 lto = "thin"
 codegen-units = 1
 
+[profile.web-release]
+# The browser downloads and compiles the whole program before anything shows, so it is built for size
+# and without symbol names. What makes the sound stays fast.
+inherits = "release"
+opt-level = "z"
+strip = true
+
+[profile.web-release.package.loopcraft-dsp]
+opt-level = 3
+[profile.web-release.package.loopcraft-audio]
+opt-level = 3
+
 [patch.crates-io]
 hayro-syntax = { git = "https://github.com/storytold/craft-libs", rev = "5383656fad25a938a7f17f2b59fde1c1a972515b" }
 hayro-jbig2 = { git = "https://github.com/storytold/craft-libs", rev = "5383656fad25a938a7f17f2b59fde1c1a972515b" }

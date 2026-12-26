@@ -22,7 +22,7 @@ use craft::ui::sections::{DialogRole, FooterButton};
 use craft::ui::shell::embed::CloseDecision;
 use craft::ui::text::TextField;
 use egui::{Context, Ui};
-use loopcraft_engine::{CHANNEL_STATE_EXTENSION, LINKS, MIXER_STATE_EXTENSION, PROJECT_EXTENSION};
+use loopcraft_engine::{CHANNEL_STATE_EXTENSION, MIXER_STATE_EXTENSION, PROJECT_EXTENSION, shown_links};
 use serde_json::{Value, json};
 
 use crate::{LoopcraftApp, export};
@@ -87,8 +87,8 @@ impl FileDialog {
         let save = |purpose: &str, kind: &str, extension: &str, name: String| PickRequest::save(purpose).filter(kind, &[extension]).file_name(name);
         let open = |purpose: &str, kind: &str, extensions: &[&str]| PickRequest::open(purpose).filter(kind, extensions);
         match self {
-            FileDialog::Open => open("document", "LoopCraft project or package", &[PROJECT_EXTENSION, "zip"]),
-            FileDialog::Save => save("document", "LoopCraft project", PROJECT_EXTENSION, format!("untitled.{PROJECT_EXTENSION}")),
+            FileDialog::Open => open("document", "Aha Downbeat project or package", &[PROJECT_EXTENSION, "zip"]),
+            FileDialog::Save => save("document", "Aha Downbeat project", PROJECT_EXTENSION, format!("untitled.{PROJECT_EXTENSION}")),
             FileDialog::ExportWav => save("export", "WAV audio", "wav", "song.wav".into()),
             FileDialog::ImportAudio => open("audio", "Audio", loopcraft_audiofile::EXTENSIONS).filter("SoundFont", &["sf2"]),
             FileDialog::OpenSoundFont => open("soundfont", "SoundFont", &["sf2"]),
@@ -227,7 +227,7 @@ pub(crate) fn offer_recovery(app: &mut LoopcraftApp) {
     let Some(project) = loopcraft_engine::autosave::recovery() else { return };
     let name = if project.title.trim().is_empty() { "Untitled project".to_owned() } else { project.title.clone() };
     let age = loopcraft_engine::autosave::recovery_age().unwrap_or_default();
-    let document = RecoveredDocument::new("recovery", name, age).note("LoopCraft did not close cleanly last time. The work that was not saved has been kept.");
+    let document = RecoveredDocument::new("recovery", name, age).note("Aha Downbeat did not close cleanly last time. The work that was not saved has been kept.");
     app.dialogs.open(RecoveryDialog::new(document));
 }
 
@@ -328,10 +328,10 @@ fn project_name(app: &LoopcraftApp) -> String {
 fn sync_about(app: &mut LoopcraftApp) {
     let open = app.dialogs.is_open::<HostedAbout>();
     if app.session.view.about && !open {
-        let links = LINKS.iter().map(|(_, label, url)| AboutLink::new(*label, *url));
+        let links = shown_links().map(|(_, label, url)| AboutLink::new(*label, *url));
         let info = AboutInfo::new(
-            "LoopCraft",
-            "Beats, patterns and songs. Free and open source, written from scratch in Rust by the ArtCraft team and community.",
+            app.studio_name,
+            "Beats, patterns and songs. Independent Aha Studio fork of LoopCraft by the ArtCraft team and community. Links below lead to the original project.",
             // The dialog words the line ("Version {version}"): the number alone.
             env!("CARGO_PKG_VERSION"),
         )

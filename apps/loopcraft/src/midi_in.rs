@@ -34,7 +34,7 @@ pub struct MidirIn {
 /// A fresh client: midir gives one away with every connection it makes.
 #[cfg(not(target_os = "freebsd"))]
 fn client() -> Result<MidiInput, String> {
-    let mut client = MidiInput::new("LoopCraft").map_err(|e| e.to_string())?;
+    let mut client = MidiInput::new("Aha Downbeat").map_err(|e| e.to_string())?;
     // System exclusive and active sensing would only be thrown away again; the clock is followed.
     client.ignore(Ignore::SysexAndActiveSense);
     Ok(client)

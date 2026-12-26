@@ -13,7 +13,7 @@ use craft::ui::runtime::commands::CommandRef;
 use craft::ui::runtime::env::{Env, with_env};
 use craft::ui::runtime::open::{OpenRequest, request_open};
 use egui::Ui;
-use loopcraft_engine::{COMMANDS, Command, LINKS, prefs};
+use loopcraft_engine::{COMMANDS, Command, prefs, shown_links};
 use loopcraft_project::PluginKind;
 use serde_json::json;
 
@@ -142,7 +142,7 @@ fn menu(ui: &mut Ui, top: &str, key: &str, files: bool, chosen: &RefCell<Vec<Cho
             if MenuItem::new("Check for Updates…").automation_key("menu.help.checkForUpdates").show(ui).ran {
                 chosen.borrow_mut().push(Chosen::CheckUpdates);
             }
-            for (link, label, url) in LINKS {
+            for (link, label, url) in shown_links() {
                 if MenuItem::new(*label).automation_key(format!("menu.{link}")).show(ui).ran {
                     request_open(ui.ctx(), OpenRequest::url(*url, true));
                 }

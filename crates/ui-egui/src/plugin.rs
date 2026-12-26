@@ -781,7 +781,7 @@ fn installed(app: &mut LoopcraftApp, ui: &mut Ui, place: Place, tag: &str, hoste
             let shown = match (handle, app.plugin_host.as_mut()) {
                 (Some(handle), Some(host)) => host.open_editor(handle, &hosted.name),
                 (None, _) => Err(format!("{} is not loaded", hosted.name)),
-                (_, None) => Err("this build of LoopCraft does not show plugin editors".to_string()),
+                (_, None) => Err("this build of Aha Downbeat does not show plugin editors".to_string()),
             };
             if let Err(why) = shown {
                 app.status = why;

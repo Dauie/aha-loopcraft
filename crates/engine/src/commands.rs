@@ -92,7 +92,7 @@ pub const CORE: &[Command] = &[
         Ok(json!({"exit": true}))
     })),
     cmd("help.welcome", "Welcome", "Help/Welcome", "", "open? (toggles when omitted)", |s, p| toggle(s, p, |v| &mut v.welcome)),
-    cmd("help.about", "About LoopCraft", "Help/About LoopCraft", "", "open?", |s, p| toggle(s, p, |v| &mut v.about)),
+    cmd("help.about", "About Aha Downbeat", "Help/About Aha Downbeat", "", "open?", |s, p| toggle(s, p, |v| &mut v.about)),
     cmd("file.importSample", "Audio file…", "File/Import/Audio file…", "", "path, name?", file_import_sample),
     no_history(cmd(
         "file.openDemo",
@@ -550,7 +550,7 @@ fn file_open(s: &mut Session, p: &Value) -> Result<Value> {
         return crate::package::open_zip(s, p, crate::package::MAX_PACKAGE_BYTES);
     }
     let bytes = crate::read_file(path).map_err(|e| Error::Io(format!("{path}: {e}")))?;
-    let project: Project = serde_json::from_slice(&bytes).map_err(|e| Error::Io(format!("{path} is not a LoopCraft project: {e}")))?;
+    let project: Project = serde_json::from_slice(&bytes).map_err(|e| Error::Io(format!("{path} is not an Aha Downbeat project: {e}")))?;
     let warnings = s.replace_project(project, Some(path.to_string()));
     prefs::remember(s, path);
     Ok(json!({"warnings": warnings}))

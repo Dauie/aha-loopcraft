@@ -145,7 +145,7 @@ pub trait AudioRecorder {
     }
     /// Input monitoring: passes the live input on (opening the device) until handed `None`.
     fn monitor(&mut self, _to: Option<Monitored>) -> Result<(), String> {
-        Err("this version of LoopCraft cannot pass its input on".into())
+        Err("this version of Aha Downbeat cannot pass its input on".into())
     }
 }
 
@@ -155,7 +155,7 @@ const INPUT_THRESHOLD: f32 = 0.05;
 /// What a copy or cut of ours leaves on the system clipboard: the window system turns Ctrl+V into
 /// a paste only while the clipboard holds something, so copied notes and clips paste back whatever
 /// the clipboard held before.
-pub(crate) const CLIPBOARD_TEXT: &str = "LoopCraft selection";
+pub(crate) const CLIPBOARD_TEXT: &str = "Aha Downbeat selection";
 
 /// A take that began while the song waited for its input, from where the input was first heard:
 /// the wait is not part of the take.
@@ -399,6 +399,7 @@ type MidiSource = Option<(Arc<str>, u8)>;
 struct HeldKey(u8, HeldChannel, Option<f64>, Option<f32>, MidiSource, u64);
 
 pub struct LoopcraftApp {
+    studio_name: &'static str,
     waiting_input: Vec<egui::Event>,
     late_input: bool,
     refresh_clip_hits: bool,
@@ -560,6 +561,12 @@ const COMMAND_HINTS: &[(&str, &str)] = &[
 ];
 
 impl LoopcraftApp {
+    /// Presentation only. The caller selects the launch profile and storage separately.
+    pub fn with_studio_channel(mut self, nightly: bool) -> Self {
+        self.studio_name = if nightly { "Aha Downbeat Nightly" } else { "Aha Downbeat" };
+        self
+    }
+
     /// Show the last update's result once the native window begins drawing.
     #[cfg(not(target_arch = "wasm32"))]
     pub fn show_update_outcome_on_start(&mut self) {
@@ -576,7 +583,7 @@ impl LoopcraftApp {
         let generation = 1;
         let (keymap, catalog, status) = command_tables(catalog_defs(scripts.names(), platform), generation, &prefs, platform);
         let desk = dock::Desk::from_view(&session.view);
-        let app = craft::host::AppInfo { id: "loopcraft", name: "LoopCraft", version: env!("CARGO_PKG_VERSION") };
+        let app = craft::host::AppInfo { id: "loopcraft", name: "Aha Downbeat", version: env!("CARGO_PKG_VERSION") };
         LoopcraftApp {
             #[cfg(not(target_arch = "wasm32"))]
             updates: Default::default(),
@@ -593,6 +600,7 @@ impl LoopcraftApp {
             plugins_held: Held::default(),
             piano: piano::View::default(),
             playlist: playlist::View::default(),
+            studio_name: "Aha Downbeat",
             waiting_input: Vec::new(),
             late_input: false,
             refresh_clip_hits: false,
@@ -1008,7 +1016,7 @@ impl LoopcraftApp {
     fn record_audio(&mut self) {
         if self.session.record_audio && self.recorder.is_none() {
             self.exec("options.recordAudio", json!({"on": false}));
-            self.status = "Recording audio needs an audio input: it is not available in this version of LoopCraft".into();
+            self.status = "Recording audio needs an audio input: it is not available in this version of Aha Downbeat".into();
         }
         // A cancelled recording lets its take go, and its file with it.
         if std::mem::take(&mut self.session.live.cancelled)

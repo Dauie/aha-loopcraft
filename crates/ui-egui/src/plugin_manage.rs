@@ -140,7 +140,7 @@ fn built_ins(app: &mut LoopcraftApp, ui: &mut Ui) {
             .collect(),
     );
     let out =
-        list("Built-in plugins", "Built-in (★ listed first)", "LoopCraft's own instruments and effects", "On offer in the pickers, the browser and the menus")
+        list("Built-in plugins", "Built-in (★ listed first)", "Aha Downbeat's own instruments and effects", "On offer in the pickers, the browser and the menus")
             .tooltip("Offer this plugin in the pickers, the browser and the menus, and star the ones listed first")
             .automation_key("plugins.list")
             .show_items(ui, &lines, &mut |key, icx| row(&lines.0[*key], "{row}", icx));

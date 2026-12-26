@@ -12,6 +12,8 @@
 #![deny(clippy::unwrap_used, clippy::expect_used, clippy::panic, clippy::unimplemented, clippy::todo, clippy::unreachable)]
 
 #[cfg(target_arch = "wasm32")]
+mod aha_handoff;
+#[cfg(target_arch = "wasm32")]
 mod audio;
 
 #[cfg(target_arch = "wasm32")]
@@ -23,6 +25,28 @@ mod web {
     const CANVAS_ID: &str = "loopcraft_canvas";
     /// The "Loading…" element; removed once the app runs, or turned into the error message.
     const LOADING_ID: &str = "loopcraft_loading";
+
+    /// The app, and after each pass the Store page's signal that its first frame is painted.
+    struct Shell(LoopcraftApp);
+
+    impl eframe::App for Shell {
+        fn on_exit(&mut self) {
+            self.0.on_exit();
+        }
+
+        fn raw_input_hook(&mut self, ctx: &eframe::egui::Context, raw_input: &mut eframe::egui::RawInput) {
+            self.0.raw_input_hook(ctx, raw_input);
+        }
+
+        fn logic(&mut self, ctx: &eframe::egui::Context, frame: &mut eframe::Frame) {
+            self.0.logic(ctx, frame);
+        }
+
+        fn ui(&mut self, ui: &mut eframe::egui::Ui, frame: &mut eframe::Frame) {
+            self.0.ui(ui, frame);
+            crate::aha_handoff::after_editor(ui);
+        }
+    }
 
     async fn run(document: &web_sys::Document) -> Result<(), String> {
         let canvas = document
@@ -53,7 +77,7 @@ mod web {
                     if !loopcraft_ui_egui::attach_accessibility_canvas(&cc.egui_ctx, &canvas) {
                         log::warn!("Could not expose the desk controls to browser assistive technology");
                     }
-                    Ok(Box::new(app))
+                    Ok(Box::new(Shell(app)))
                 }),
             )
             .await
@@ -61,18 +85,24 @@ mod web {
     }
 
     pub fn start() {
+        if !crate::aha_handoff::accepts_page() {
+            crate::aha_handoff::started(false);
+            return;
+        }
         eframe::WebLogger::init(log::LevelFilter::Info).ok();
         wasm_bindgen_futures::spawn_local(async {
             let Some(document) = web_sys::window().and_then(|w| w.document()) else {
                 log::error!("no document");
+                crate::aha_handoff::started(false);
                 return;
             };
             let result = run(&document).await;
+            crate::aha_handoff::started(result.is_ok());
             if let Some(loading) = document.get_element_by_id(LOADING_ID) {
                 match result {
                     Ok(()) => loading.remove(),
                     // Text, not HTML: the message may quote anything.
-                    Err(e) => loading.set_text_content(Some(&format!("LoopCraft failed to start: {e}\nA browser with WebGPU or WebGL2 is required."))),
+                    Err(e) => loading.set_text_content(Some(&format!("Aha Downbeat failed to start: {e}\nA browser with WebGPU or WebGL2 is required."))),
                 }
             }
         });
