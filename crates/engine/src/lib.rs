@@ -20,7 +20,7 @@ pub mod audioedit;
 pub mod autoedit;
 pub mod autosave;
 pub mod bounce;
-#[cfg(any(target_arch = "wasm32", test))]
+#[cfg(any(target_arch = "wasm32", test, feature = "browser-document-test-support"))]
 pub mod browser_document;
 #[cfg(any(target_arch = "wasm32", test))]
 pub mod browser_export;
