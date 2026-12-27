@@ -426,7 +426,7 @@ impl RenderJob {
 /// through. The renderer says which it missed ([`Offline::unloaded`]): only what it would have
 /// heard, so a channel with no notes in the range, a track that does not reach the output and an
 /// effect switched off (by automation too) are not mentioned.
-fn unloaded(project: &Project, missed: &[(Place, String)]) -> Vec<String> {
+pub(crate) fn unloaded(project: &Project, missed: &[(Place, String)]) -> Vec<String> {
     let name = |plugin: &Plugin| plugin.hosted.as_deref().map(|h| format!("{} ({})", h.name, h.format.label()));
     let said = |(place, why): &(Place, String)| match *place {
         Place::Channel(ch) => {

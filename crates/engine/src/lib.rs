@@ -20,6 +20,10 @@ pub mod audioedit;
 pub mod autoedit;
 pub mod autosave;
 pub mod bounce;
+#[cfg(any(target_arch = "wasm32", test))]
+pub mod browser_document;
+#[cfg(any(target_arch = "wasm32", test))]
+pub mod browser_export;
 pub mod catalog;
 mod chansettings;
 mod chanstate;

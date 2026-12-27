@@ -27,6 +27,13 @@ use serde_json::{Value, json};
 
 use crate::{LoopcraftApp, export};
 
+#[cfg(target_arch = "wasm32")]
+type BrowserSaveReply = std::sync::mpsc::Receiver<Result<bool, String>>;
+#[cfg(target_arch = "wasm32")]
+type PendingBrowserSave = (loopcraft_engine::browser_document::PendingSave, BrowserSaveReply);
+#[cfg(target_arch = "wasm32")]
+type PendingBrowserOpen = (loopcraft_engine::browser_document::PendingOpen, std::sync::mpsc::Receiver<crate::BrowserSelection>);
+
 /// The file dialogs the app opens, one per kind of file it reads or writes.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum FileDialog {
@@ -145,6 +152,13 @@ pub(crate) struct Pending {
     prompt: Option<(&'static str, Value)>,
     /// The pick asked for since the last pass, sent through the frame's host by [`show`].
     ask: Option<(FileDialog, Then)>,
+    /// A project save is still in the browser's picker or waiting for the file write.
+    #[cfg(target_arch = "wasm32")]
+    browser_save: Option<PendingBrowserSave>,
+    #[cfg(target_arch = "wasm32")]
+    browser_open: Option<PendingBrowserOpen>,
+    #[cfg(target_arch = "wasm32")]
+    browser_export: Option<Box<loopcraft_engine::browser_export::AudioExport>>,
     /// The user already answered the unsaved-changes question for the next command.
     confirmed: bool,
     /// File ▸ Exit ran: the window closes at the end of this root pass.
@@ -461,6 +475,21 @@ fn set_param(params: &mut Value, key: &str, value: Value) {
 /// outstanding, which the service forgets.
 fn send_pick(app: &mut LoopcraftApp, ui: &Ui) {
     let Some((dialog, then)) = app.pending.ask.take() else { return };
+    #[cfg(target_arch = "wasm32")]
+    {
+        if dialog == FileDialog::Save && let Some(save) = app.browser_save {
+            send_browser_save(app, ui.ctx(), save);
+            return;
+        }
+        if dialog == FileDialog::Open && let Some(open) = app.browser_open {
+            send_browser_open(app, ui.ctx(), open);
+            return;
+        }
+        if let Then::Export(pending) = &then && app.browser_download.is_some() {
+            send_browser_export(app, ui.ctx(), *pending);
+            return;
+        }
+    }
     let Some(host) = Env::of(ui).view().host().cloned() else {
         app.status = "No file chooser is available here".into();
         return;
@@ -502,13 +531,166 @@ fn answer_pick(app: &mut LoopcraftApp, ui: &Ui) {
             run_then(app, then, path);
         }
     }
+    #[cfg(target_arch = "wasm32")]
+    {
+        answer_browser_save(app);
+        answer_browser_open(app);
+        advance_browser_export(app, ui.ctx());
+    }
     let waiting = app.pick.is_some() || app.pending.ask.is_some();
+    #[cfg(target_arch = "wasm32")]
+    let waiting = waiting || app.pending.browser_save.is_some();
     if !app.session.dirty {
         if let Some((id, params)) = app.pending.after_save.take() {
             app.invoke_with(&id, params);
         }
     } else if !waiting {
         app.pending.after_save = None;
+    }
+}
+
+#[cfg(target_arch = "wasm32")]
+fn send_browser_save(app: &mut LoopcraftApp, ctx: &Context, save: crate::BrowserSave) {
+    if app.pending.browser_save.is_some() {
+        return;
+    }
+    let mut pending = match loopcraft_engine::browser_document::PendingSave::prepare(&mut app.session) {
+        Ok(pending) => pending,
+        Err(err) => {
+            app.status = err.to_string();
+            return;
+        }
+    };
+    let (send, reply) = std::sync::mpsc::channel();
+    let ctx = ctx.clone();
+    let bytes = std::mem::take(&mut pending.bytes);
+    app.pending.browser_save = Some((pending, reply));
+    save(bytes, Box::new(move |result| {
+        let _ = send.send(result);
+        ctx.request_repaint();
+    }));
+}
+
+#[cfg(target_arch = "wasm32")]
+fn answer_browser_save(app: &mut LoopcraftApp) {
+    use std::sync::mpsc::TryRecvError;
+
+    let Some((_, reply)) = &app.pending.browser_save else { return };
+    let result = match reply.try_recv() {
+        Ok(result) => result,
+        Err(TryRecvError::Empty) => return,
+        Err(TryRecvError::Disconnected) => Err("The browser did not finish saving the project".to_owned()),
+    };
+    let Some((save, _)) = app.pending.browser_save.take() else { return };
+    app.status = match result {
+        Ok(true) => {
+            if save.stored(&mut app.session) {
+                "Project sent to the browser".into()
+            } else {
+                "An earlier version was saved; later changes are not saved".into()
+            }
+        }
+        Ok(false) => "Save cancelled".into(),
+        Err(err) => format!("Could not save the project: {err}"),
+    };
+}
+
+#[cfg(target_arch = "wasm32")]
+fn send_browser_open(app: &mut LoopcraftApp, ctx: &Context, open: crate::BrowserOpen) {
+    if app.pending.browser_open.is_some() {
+        return;
+    }
+    let pending = loopcraft_engine::browser_document::PendingOpen::prepare(&app.session);
+    let (send, reply) = std::sync::mpsc::channel();
+    let ctx = ctx.clone();
+    app.pending.browser_open = Some((pending, reply));
+    open(Box::new(move |result| {
+        let _ = send.send(result);
+        ctx.request_repaint();
+    }));
+}
+
+#[cfg(target_arch = "wasm32")]
+fn answer_browser_open(app: &mut LoopcraftApp) {
+    use std::sync::mpsc::TryRecvError;
+
+    let Some((_, reply)) = &app.pending.browser_open else { return };
+    let result = match reply.try_recv() {
+        Ok(result) => result,
+        Err(TryRecvError::Empty) => return,
+        Err(TryRecvError::Disconnected) => Err("The browser did not finish opening the project".to_owned()),
+    };
+    let Some((open, _)) = app.pending.browser_open.take() else { return };
+    if matches!(&result, Ok(None)) {
+        return;
+    }
+    app.status = match result.and_then(|file| {
+        let Some((name, bytes)) = file else { return Ok(String::new()) };
+        let warnings = open.finish(&mut app.session, &name, &bytes).map_err(|e| e.to_string())?;
+        if warnings.is_empty() { Ok(format!("Opened {name}")) } else { Ok(warnings.join("; ")) }
+    }) {
+        Ok(status) => status,
+        Err(err) => format!("Could not open the project: {err}"),
+    };
+}
+
+#[cfg(target_arch = "wasm32")]
+fn send_browser_export(app: &mut LoopcraftApp, ctx: &Context, pending: export::Pending) {
+    use loopcraft_engine::browser_export::{self, Export};
+
+    if app.pending.browser_export.is_some() {
+        app.status = "An audio export is already rendering".into();
+        return;
+    }
+    let result = match pending {
+        export::Pending::Options { options, .. } => browser_export::prepare(&app.session, options),
+        export::Pending::Score => browser_export::score(&app.session, &json!({"what": "channel"})).map(Export::Ready),
+    };
+    match result {
+        Ok(Export::Ready(file)) => {
+            if download_export(app, file) && matches!(pending, export::Pending::Options { .. }) {
+                app.session.view.export = None;
+            }
+        }
+        Ok(Export::Audio(render)) => {
+            app.pending.browser_export = Some(render);
+            app.session.view.export = None;
+            app.status = "Rendering audio for export…".into();
+            ctx.request_repaint();
+        }
+        Err(err) => app.status = format!("Could not export: {err}"),
+    }
+}
+
+#[cfg(target_arch = "wasm32")]
+fn advance_browser_export(app: &mut LoopcraftApp, ctx: &Context) {
+    let Some(mut render) = app.pending.browser_export.take() else { return };
+    match render.step() {
+        Ok(true) => {
+            app.pending.browser_export = Some(render);
+            ctx.request_repaint();
+        }
+        Ok(false) => match render.finish() {
+            Ok(file) => { download_export(app, file); }
+            Err(err) => app.status = format!("Could not encode the export: {err}"),
+        },
+        Err(err) => app.status = format!("Could not render the export: {err}"),
+    }
+}
+
+#[cfg(target_arch = "wasm32")]
+fn download_export(app: &mut LoopcraftApp, file: loopcraft_engine::browser_export::File) -> bool {
+    let result = app.browser_download.ok_or_else(|| "No browser download is available".to_owned())
+        .and_then(|download| download(file.name, file.mime, &file.bytes));
+    match result {
+        Ok(()) => {
+            app.status = if file.warnings.is_empty() { format!("Exported {}", file.name) } else { file.warnings.join("; ") };
+            true
+        }
+        Err(err) => {
+            app.status = format!("Could not download the export: {err}");
+            false
+        }
     }
 }
 

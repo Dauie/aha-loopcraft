@@ -2155,6 +2155,12 @@ fn separate_score_notes(smf: &mut midi::Smf) -> Result<()> {
 
 pub(crate) fn export_midi(s: &mut Session, p: &Value) -> Result<Value> {
     let path = path_of(p)?;
+    let (bytes, report) = export_midi_bytes(s, p, path)?;
+    std::fs::write(path, bytes).map_err(|e| Error::Io(format!("{path}: {e}")))?;
+    Ok(report)
+}
+
+pub(crate) fn export_midi_bytes(s: &Session, p: &Value, path: &str) -> Result<(Vec<u8>, Value)> {
     let project = &s.project;
     let (song, only) = match text(p, "what").or(text(p, "mode")) {
         Some("song") => (true, None),
@@ -2194,8 +2200,7 @@ pub(crate) fn export_midi(s: &mut Session, p: &Value) -> Result<Value> {
     }
     let notes: usize = smf.tracks.iter().map(|t| t.notes.len()).sum();
     let bytes = midi::try_write(&smf).map_err(|e| Error::Io(format!("{path}: MIDI encoding failed: {e}")))?;
-    std::fs::write(path, bytes).map_err(|e| Error::Io(format!("{path}: {e}")))?;
-    Ok(r.onto(json!({"path": path, "tracks": smf.tracks.len(), "notes": notes, "tempo_changes": smf.tempos.len().saturating_sub(1)})))
+    Ok((bytes, r.onto(json!({"path": path, "tracks": smf.tracks.len(), "notes": notes, "tempo_changes": smf.tempos.len().saturating_sub(1)}))))
 }
 
 #[cfg(test)]

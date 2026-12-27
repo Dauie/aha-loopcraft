@@ -42,6 +42,8 @@ mod glyphs;
 mod grid;
 mod in_use;
 mod jobs;
+#[cfg(any(target_arch = "wasm32", test))]
+pub mod keystrokes;
 mod looks;
 mod markerlane;
 mod menus;
@@ -462,6 +464,8 @@ pub struct LoopcraftApp {
     /// The channel a MIDI keyboard's pitch wheel bent, while it is off its middle, and the MIDI
     /// channel of that wheel.
     bent: Option<(usize, u8)>,
+    #[cfg(target_arch = "wasm32")]
+    keystrokes: keystrokes::Keystrokes,
     /// The engine's commands and the user's scripts with their bindings, the user's shortcuts over
     /// them: what the shortcuts page shows ([`LoopcraftApp::keymap`]) and the runtime fires.
     keymap: Keymap,
@@ -479,6 +483,12 @@ pub struct LoopcraftApp {
     /// once a frame after the UI pass.
     #[cfg(not(target_arch = "wasm32"))]
     file_panels: Option<craft::dialogs::service::FilePanels>,
+    #[cfg(target_arch = "wasm32")]
+    browser_save: Option<BrowserSave>,
+    #[cfg(target_arch = "wasm32")]
+    browser_open: Option<BrowserOpen>,
+    #[cfg(target_arch = "wasm32")]
+    browser_download: Option<BrowserDownload>,
     recorder: Option<Box<dyn AudioRecorder>>,
     pub(crate) plugin_host: Option<Box<dyn PluginHost>>,
     /// Last frame's answer to "should the audio input be captured now?".
@@ -530,6 +540,17 @@ pub struct LoopcraftApp {
     /// What the open dialogs go on to run, the pick asked for and the chosen exit.
     pub(crate) pending: dialogs::Pending,
 }
+
+/// Starts a browser save synchronously (while the click or key is still active). The answer
+/// is `Ok(true)` for a write or download, `Ok(false)` for cancellation, `Err` for a failure.
+#[cfg(target_arch = "wasm32")]
+pub type BrowserSave = fn(Vec<u8>, Box<dyn FnOnce(Result<bool, String>) + Send>);
+#[cfg(target_arch = "wasm32")]
+pub type BrowserSelection = Result<Option<(String, Vec<u8>)>, String>;
+#[cfg(target_arch = "wasm32")]
+pub type BrowserOpen = fn(Box<dyn FnOnce(BrowserSelection) + Send>);
+#[cfg(target_arch = "wasm32")]
+pub type BrowserDownload = fn(&str, &str, &[u8]) -> Result<(), String>;
 
 /// What the commands the desk's keys run say they do: the key's hover text and the hint well's
 /// line while the pointer is on it, and the second line of their menu items' tooltips.
@@ -654,9 +675,26 @@ impl LoopcraftApp {
             file_settings: Default::default(),
             script_prompt: Default::default(),
             pick: None,
+            #[cfg(target_arch = "wasm32")]
+            browser_save: None,
+            #[cfg(target_arch = "wasm32")]
+            keystrokes: Default::default(),
+            #[cfg(target_arch = "wasm32")]
+            browser_open: None,
+            #[cfg(target_arch = "wasm32")]
+            browser_download: None,
             dialogs: craft::ui::dialog::DialogHost::new(),
             pending: Default::default(),
         }
+    }
+
+    /// Use browser pickers for project files and a download for completed exports.
+    #[cfg(target_arch = "wasm32")]
+    pub fn with_browser_files(mut self, save: BrowserSave, open: BrowserOpen, download: BrowserDownload) -> Self {
+        self.browser_save = Some(save);
+        self.browser_open = Some(open);
+        self.browser_download = Some(download);
+        self
     }
 
     /// For hosts that open the window without decorations: LoopCraft draws its own title bar.
@@ -791,6 +829,8 @@ impl LoopcraftApp {
     /// input requests. Both the window and the eframe harness use `raw_input_hook` once per
     /// frame. The perf rig drives the context directly and calls this method itself.
     pub fn before_input(&mut self, ctx: &egui::Context, raw: &mut egui::RawInput) {
+        #[cfg(target_arch = "wasm32")]
+        self.keystrokes.hand_over(ctx, raw, keystrokes::Place::of(ctx));
         let platform = craft::keymap::egui::platform(ctx);
         embed::before_input(ctx, |output| {
             for fired in output.fired.iter() {
@@ -1977,6 +2017,8 @@ impl eframe::App for LoopcraftApp {
         #[cfg(target_arch = "wasm32")]
         let _ = frame;
         self.frame(ui);
+        #[cfg(target_arch = "wasm32")]
+        craft::quit::web::hold_leave(self.session.dirty);
         // The picks this pass asked for go to the native panels, and their answers and replace
         // questions come back to the app's dialog host, over the root window.
         #[cfg(not(target_arch = "wasm32"))]

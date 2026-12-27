@@ -217,7 +217,7 @@ impl RenderOptions {
     }
 
     /// What plays and, for the loop region, from which tick to which.
-    fn span(&self, s: &Session) -> Result<(PlayMode, Option<(u32, u32)>)> {
+    pub(crate) fn span(&self, s: &Session) -> Result<(PlayMode, Option<(u32, u32)>)> {
         match self.mode {
             Range::Song => Ok((PlayMode::Song, None)),
             Range::Auto if !s.project.clips.is_empty() => Ok((PlayMode::Song, None)),
@@ -241,7 +241,7 @@ impl RenderOptions {
     }
 
     /// The longest tail a render under these options has, in seconds.
-    fn tail_secs(&self) -> f32 {
+    pub(crate) fn tail_secs(&self) -> f32 {
         if self.tail_mode == Tail::Cut { 0.0 } else { self.tail }
     }
 

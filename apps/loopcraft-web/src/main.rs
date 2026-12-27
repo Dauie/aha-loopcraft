@@ -4,8 +4,8 @@
 //! runner (wgpu: WebGPU where available, WebGL2 otherwise), with sound through Web Audio
 //! (`audio`). Build with `trunk build --release` from this directory; see `docs/web.md`.
 //!
-//! Differences from the desktop app, for now: no file dialogs (so no open, save, import or
-//! export), and no control channel (browsers can't listen on sockets).
+//! Open `.loopproj` files, save through the browser's save picker or a download, and download
+//! single-file WAV, FLAC, MP3 and MIDI exports. No desktop file paths or socket control channel.
 //!
 //! URL query flag: `?demo` opens the built-in demo song, like `loopcraft --demo`.
 
@@ -15,6 +15,8 @@
 mod aha_handoff;
 #[cfg(target_arch = "wasm32")]
 mod audio;
+#[cfg(target_arch = "wasm32")]
+mod browser_files;
 
 #[cfg(target_arch = "wasm32")]
 mod web {
@@ -72,7 +74,9 @@ mod web {
                     // The browser's contrast and motion preferences, which the settings left unset follow.
                     let ctx = cc.egui_ctx.clone();
                     let system = SystemReader::start(move || ctx.request_repaint());
-                    let app = LoopcraftApp::new(session).install(cc, system)?;
+                    let app = LoopcraftApp::new(session)
+                        .with_browser_files(crate::browser_files::save_project, crate::browser_files::open_project, crate::browser_files::export)
+                        .install(cc, system)?;
                     // Attach only after installation registers the runtime on this context.
                     if !loopcraft_ui_egui::attach_accessibility_canvas(&cc.egui_ctx, &canvas) {
                         log::warn!("Could not expose the desk controls to browser assistive technology");
