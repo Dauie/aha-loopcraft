@@ -1224,6 +1224,11 @@ impl LoopcraftApp {
         self.session.dirty || self.pending.has_browser_save()
     }
 
+    #[cfg(target_arch = "wasm32")]
+    fn update_leave_warning(&self) {
+        craft::quit::web::hold_leave(self.browser_leave_at_risk());
+    }
+
     /// [`Self::invoke`] with parameters (an object) that are known already: a path among them is
     /// not asked for.
     pub(crate) fn invoke_with(&mut self, id: &str, mut params: Value) {
@@ -2023,6 +2028,8 @@ impl eframe::App for LoopcraftApp {
         }
         // The system's own close button gets the same question as File > Exit.
         embed::logic(ctx, || dialogs::close_requested(self));
+        #[cfg(target_arch = "wasm32")]
+        self.update_leave_warning();
     }
 
     fn ui(&mut self, ui: &mut egui::Ui, frame: &mut eframe::Frame) {
@@ -2031,8 +2038,9 @@ impl eframe::App for LoopcraftApp {
         #[cfg(target_arch = "wasm32")]
         let _ = frame;
         self.frame(ui);
+        // A visible edit or save can change the leave decision after logic.
         #[cfg(target_arch = "wasm32")]
-        craft::quit::web::hold_leave(self.browser_leave_at_risk());
+        self.update_leave_warning();
         // The picks this pass asked for go to the native panels, and their answers and replace
         // questions come back to the app's dialog host, over the root window.
         #[cfg(not(target_arch = "wasm32"))]
