@@ -60,9 +60,10 @@ callback does on the desktop. Two things to know:
 
 ## Saving work
 
-The browser asks before leaving the page with unsaved changes. There is no browser autosave.
-Save opens the browser's own save picker where available. Cancelling the picker or a failed write
-leaves the project unsaved. In other browsers, Save starts a download; the editor cannot tell if the
+The browser asks before leaving the page with unsaved changes or a save still in progress. There is
+no browser autosave. Save opens the browser's own save picker where available. New, Open and Exit
+wait for a pending write to finish, then check whether the current project still needs saving.
+Cancelling the picker or a failed write does not mark the project saved. In other browsers, Save starts a download; the editor cannot tell if the
 browser later cancels it. Exports are separate downloads and do not count as saving the project.
 
 A `.loopproj` file holds the project, not its external samples or plugins. The browser cannot load

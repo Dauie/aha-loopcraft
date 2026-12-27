@@ -1218,6 +1218,12 @@ impl LoopcraftApp {
         }
     }
 
+    /// Closing the browser tab risks both unsaved edits and writes that have not finished.
+    #[cfg(any(target_arch = "wasm32", test))]
+    pub(crate) fn browser_leave_at_risk(&self) -> bool {
+        self.session.dirty || self.pending.has_browser_save()
+    }
+
     /// [`Self::invoke`] with parameters (an object) that are known already: a path among them is
     /// not asked for.
     pub(crate) fn invoke_with(&mut self, id: &str, mut params: Value) {
@@ -1241,6 +1247,14 @@ impl LoopcraftApp {
             || id.starts_with("file.newFromTemplate")
             || id.starts_with("file.openDemo")
             || (id == "file.importMidi" && params["mode"] == "newProject");
+        // The browser write belongs to this project, even if it now looks clean. Recheck all
+        // of the replacement guards once the write has answered.
+        #[cfg(any(target_arch = "wasm32", test))]
+        if discards && self.pending.has_browser_save() {
+            self.pending.wait_for_browser_save(id, params);
+            self.status = "Waiting for the project save to finish".into();
+            return;
+        }
         // So does anything that would leave a render in the background behind.
         if discards && self.session.jobs.busy() {
             dialogs::ask_jobs(self, id, params);
@@ -2018,7 +2032,7 @@ impl eframe::App for LoopcraftApp {
         let _ = frame;
         self.frame(ui);
         #[cfg(target_arch = "wasm32")]
-        craft::quit::web::hold_leave(self.session.dirty);
+        craft::quit::web::hold_leave(self.browser_leave_at_risk());
         // The picks this pass asked for go to the native panels, and their answers and replace
         // questions come back to the app's dialog host, over the root window.
         #[cfg(not(target_arch = "wasm32"))]

@@ -27,9 +27,9 @@ use serde_json::{Value, json};
 
 use crate::{LoopcraftApp, export};
 
-#[cfg(target_arch = "wasm32")]
+#[cfg(any(target_arch = "wasm32", test))]
 type BrowserSaveReply = std::sync::mpsc::Receiver<Result<bool, String>>;
-#[cfg(target_arch = "wasm32")]
+#[cfg(any(target_arch = "wasm32", test))]
 type PendingBrowserSave = (loopcraft_engine::browser_document::PendingSave, BrowserSaveReply);
 #[cfg(target_arch = "wasm32")]
 type PendingBrowserOpen = (loopcraft_engine::browser_document::PendingOpen, std::sync::mpsc::Receiver<crate::BrowserSelection>);
@@ -153,8 +153,12 @@ pub(crate) struct Pending {
     /// The pick asked for since the last pass, sent through the frame's host by [`show`].
     ask: Option<(FileDialog, Then)>,
     /// A project save is still in the browser's picker or waiting for the file write.
-    #[cfg(target_arch = "wasm32")]
+    #[cfg(any(target_arch = "wasm32", test))]
     browser_save: Option<PendingBrowserSave>,
+    /// A replacement or close requested while that write was in flight. Run the guard again once
+    /// the result is known, before deciding whether the project is clean enough to close.
+    #[cfg(any(target_arch = "wasm32", test))]
+    after_browser_write: Option<(String, Value)>,
     #[cfg(target_arch = "wasm32")]
     browser_open: Option<PendingBrowserOpen>,
     #[cfg(target_arch = "wasm32")]
@@ -187,6 +191,17 @@ impl Pending {
     /// Whether the user let unsaved work go for the command now running; read once.
     pub(crate) fn take_confirmed(&mut self) -> bool {
         std::mem::take(&mut self.confirmed)
+    }
+
+    #[cfg(any(target_arch = "wasm32", test))]
+    pub(crate) fn has_browser_save(&self) -> bool {
+        self.browser_save.is_some()
+    }
+
+    #[cfg(any(target_arch = "wasm32", test))]
+    pub(crate) fn wait_for_browser_save(&mut self, id: &str, params: Value) {
+        self.after_save = None;
+        self.after_browser_write = Some((id.to_owned(), params));
     }
 
     /// File ▸ Exit ran: the window closes at the end of the pass.
@@ -289,6 +304,11 @@ pub(crate) fn show(app: &mut LoopcraftApp, ui: &mut Ui) {
 pub(crate) fn close_requested(app: &mut LoopcraftApp) -> CloseDecision {
     #[cfg(not(target_arch = "wasm32"))]
     if app.updates.is_installing() {
+        return CloseDecision::Hold;
+    }
+    #[cfg(any(target_arch = "wasm32", test))]
+    if app.pending.has_browser_save() {
+        app.invoke("file.exit");
         return CloseDecision::Hold;
     }
     if std::mem::take(&mut app.pending.leaving) {
@@ -536,10 +556,11 @@ fn answer_pick(app: &mut LoopcraftApp, ui: &Ui) {
         answer_browser_save(app);
         answer_browser_open(app);
         advance_browser_export(app, ui.ctx());
+        if app.pending.has_browser_save() {
+            return;
+        }
     }
     let waiting = app.pick.is_some() || app.pending.ask.is_some();
-    #[cfg(target_arch = "wasm32")]
-    let waiting = waiting || app.pending.browser_save.is_some();
     if !app.session.dirty {
         if let Some((id, params)) = app.pending.after_save.take() {
             app.invoke_with(&id, params);
@@ -551,7 +572,13 @@ fn answer_pick(app: &mut LoopcraftApp, ui: &Ui) {
 
 #[cfg(target_arch = "wasm32")]
 fn send_browser_save(app: &mut LoopcraftApp, ctx: &Context, save: crate::BrowserSave) {
-    if app.pending.browser_save.is_some() {
+    if app.pending.has_browser_save() {
+        return;
+    }
+    // Do not let a picker already in flight replace the project under a new save.
+    if app.pending.browser_open.is_some() {
+        app.pending.after_save = None;
+        app.status = "Finish or cancel opening the project before saving".into();
         return;
     }
     let mut pending = match loopcraft_engine::browser_document::PendingSave::prepare(&mut app.session) {
@@ -571,7 +598,7 @@ fn send_browser_save(app: &mut LoopcraftApp, ctx: &Context, save: crate::Browser
     }));
 }
 
-#[cfg(target_arch = "wasm32")]
+#[cfg(any(target_arch = "wasm32", test))]
 fn answer_browser_save(app: &mut LoopcraftApp) {
     use std::sync::mpsc::TryRecvError;
 
@@ -582,17 +609,79 @@ fn answer_browser_save(app: &mut LoopcraftApp) {
         Err(TryRecvError::Disconnected) => Err("The browser did not finish saving the project".to_owned()),
     };
     let Some((save, _)) = app.pending.browser_save.take() else { return };
-    app.status = match result {
+    let (saved, status) = match result {
         Ok(true) => {
             if save.stored(&mut app.session) {
-                "Project sent to the browser".into()
+                (true, "Project sent to the browser".into())
             } else {
-                "An earlier version was saved; later changes are not saved".into()
+                (false, "An earlier version was saved; later changes are not saved".into())
             }
         }
-        Ok(false) => "Save cancelled".into(),
-        Err(err) => format!("Could not save the project: {err}"),
+        Ok(false) => (false, "Save cancelled".into()),
+        Err(err) => (false, format!("Could not save the project: {err}")),
     };
+    app.status = status;
+    if !saved {
+        app.pending.after_save = None;
+    }
+    if let Some((id, params)) = app.pending.after_browser_write.take() {
+        app.invoke_with(&id, params);
+    }
+}
+
+#[cfg(test)]
+mod browser_save_tests {
+    use super::*;
+    use loopcraft_engine::browser_document::PendingSave;
+    use std::sync::mpsc::{Sender, channel};
+
+    fn hold_save(app: &mut LoopcraftApp) -> (Vec<u8>, Sender<Result<bool, String>>) {
+        let mut save = PendingSave::prepare(&mut app.session).unwrap();
+        let bytes = std::mem::take(&mut save.bytes);
+        let (send, reply) = channel();
+        app.pending.browser_save = Some((save, reply));
+        (bytes, send)
+    }
+
+    #[test]
+    fn a_clean_project_cannot_close_while_its_browser_write_is_pending() {
+        let mut app = LoopcraftApp::new(loopcraft_engine::Session::default());
+        let (_, finished) = hold_save(&mut app);
+        assert!(!app.session.dirty && app.browser_leave_at_risk());
+        assert!(matches!(close_requested(&mut app), CloseDecision::Hold));
+        answer_browser_save(&mut app);
+        assert!(!app.pending.exit && app.browser_leave_at_risk());
+
+        finished.send(Ok(true)).unwrap();
+        answer_browser_save(&mut app);
+        assert!(!app.browser_leave_at_risk());
+        assert!(app.pending.exit, "a clean project can close once its write finishes");
+    }
+
+    #[test]
+    fn a_write_of_pre_undo_bytes_does_not_allow_a_deferred_close_or_replacement() {
+        for command in ["file.exit", "file.new", "file.open"] {
+            let mut app = LoopcraftApp::new(loopcraft_engine::Session::default());
+            app.session.execute("transport.tempo", &json!({"bpm": 133})).unwrap();
+            assert!(PendingSave::prepare(&mut app.session).unwrap().stored(&mut app.session));
+            app.session.execute("transport.tempo", &json!({"bpm": 139})).unwrap();
+            let (bytes, finished) = hold_save(&mut app);
+            assert_eq!(serde_json::from_slice::<Value>(&bytes).unwrap()["tempo"], json!(139.0));
+            app.session.execute("edit.undo", &json!({})).unwrap();
+            assert_eq!(app.session.project.tempo, 133.0);
+            app.invoke(command);
+            assert!(app.pending.unsaved.is_none() && app.pending.ask.is_none() && !app.pending.exit);
+            assert!(app.browser_leave_at_risk());
+
+            finished.send(Ok(true)).unwrap();
+            answer_browser_save(&mut app);
+            assert!(!app.pending.has_browser_save());
+            assert!(app.browser_leave_at_risk(), "Undo still needs saving");
+            assert!(!app.pending.exit && app.pending.ask.is_none());
+            assert_eq!(app.pending.unsaved.as_ref().map(|(id, _)| id.as_str()), Some(command));
+            assert_eq!(app.session.project.tempo, 133.0);
+        }
+    }
 }
 
 #[cfg(target_arch = "wasm32")]
