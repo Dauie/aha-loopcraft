@@ -210,6 +210,39 @@ fn tab_reaches_master_pitch_and_its_range_keys_keep_focus_on_the_dial() {
 }
 
 #[test]
+fn native_tab_return_and_end_reach_the_desk_controls_without_waiting() {
+    let mut rig = rig();
+    let tap = |rig: &mut Rig, key, modifiers| {
+        rig.h.input_mut().events.extend([
+            Event::ModifiersChanged(modifiers),
+            Event::Key { key, physical_key: None, pressed: true, repeat: false, modifiers },
+            Event::Key { key, physical_key: None, pressed: false, repeat: false, modifiers },
+            Event::ModifiersChanged(Modifiers::NONE),
+        ]);
+        rig.frames(1);
+    };
+    let none = Modifiers::NONE;
+    rig.send("ui.focus", json!({"id": "master.volume"}));
+    tap(&mut rig, Key::Tab, none);
+    assert_eq!(at(&rig), "transport.masterPitch");
+    tap(&mut rig, Key::Tab, Modifiers::SHIFT);
+    assert_eq!(at(&rig), "master.volume");
+    tap(&mut rig, Key::Tab, none);
+    tap(&mut rig, Key::End, none);
+    assert_eq!(at(&rig), "transport.masterPitch");
+    assert_eq!(rig.app().session.project.master_pitch, loopcraft_project::MASTER_PITCH);
+
+    rig.send("ui.focus", json!({"id": "options.typingKeyboard"}));
+    tap(&mut rig, Key::ArrowRight, none);
+    assert_eq!(at(&rig), "options.stepEdit");
+    let before = rig.app().session.record.step_edit;
+    tap(&mut rig, Key::Enter, none);
+    assert_ne!(rig.app().session.record.step_edit, before, "Return toggles Step Edit immediately");
+    rig.frames(2);
+    assert_ne!(rig.app().session.record.step_edit, before, "Return toggles it only once");
+}
+
+#[test]
 fn deleting_a_focused_flag_removes_only_its_marker_and_leaves_the_initial_meter() {
     let mut rig = rig();
     rig.run("marker.add", json!({"tick": 192, "name": "Verse"}));
