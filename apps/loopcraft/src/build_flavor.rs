@@ -28,7 +28,7 @@ pub fn version_query(args: &[OsString]) -> bool {
 pub fn version_line(flavor: BuildFlavor, stable: &str, version: &str) -> String {
     match flavor {
         BuildFlavor::Stable => stable.to_owned(),
-        BuildFlavor::NightlyV1 => format!("Aha Downbeat {version} (nightly-v1)"),
+        BuildFlavor::NightlyV1 => format!("LoopCraft {version} (nightly-v1)"),
     }
 }
 
@@ -64,7 +64,7 @@ mod tests {
     fn nightly_version_query_is_unambiguous_and_never_reinterprets_file_arguments() {
         let version = "0.1.1-nightly.20261202.17.1.gabcdef012345";
         assert_eq!(version_line(BuildFlavor::Stable, "loopcraft 0.1.1", version), "loopcraft 0.1.1");
-        assert_eq!(version_line(BuildFlavor::NightlyV1, "loopcraft 0.1.1", version), format!("Aha Downbeat {version} (nightly-v1)"));
+        assert_eq!(version_line(BuildFlavor::NightlyV1, "loopcraft 0.1.1", version), format!("LoopCraft {version} (nightly-v1)"));
         assert!(version_query(&["--version".into()]));
         assert!(version_query(&["-V".into()]));
         assert!(!version_query(&["--".into(), "--version".into()]));
