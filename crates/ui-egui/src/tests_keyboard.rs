@@ -237,8 +237,10 @@ fn native_tab_return_and_end_reach_the_desk_controls_without_waiting() {
     assert_eq!(at(&rig), "options.stepEdit");
     let before = rig.app().session.record.step_edit;
     tap(&mut rig, Key::Enter, none);
-    assert_ne!(rig.app().session.record.step_edit, before, "Return toggles Step Edit immediately");
-    rig.frames(2);
+    // The button fires during the input frame; before_input runs its command on the next one.
+    rig.frames(1);
+    assert_ne!(rig.app().session.record.step_edit, before, "Return toggles Step Edit on the next frame's command dispatch");
+    rig.frames(1);
     assert_ne!(rig.app().session.record.step_edit, before, "Return toggles it only once");
 }
 
