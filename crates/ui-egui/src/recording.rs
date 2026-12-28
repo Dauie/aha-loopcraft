@@ -139,7 +139,7 @@ impl LoopcraftApp {
     pub(crate) fn follow_input(&mut self) {
         if self.session.monitor_input && self.recorder.is_none() {
             self.exec("options.monitorInput", json!({"on": false}));
-            self.status = "Monitoring needs an audio input: it is not available in this version of LoopCraft".into();
+            self.status = "Monitoring needs an audio input: it is not available in this version of Aha Downbeat".into();
         }
         self.rec.level = self.recorder.as_mut().map_or(0.0, |recorder| recorder.level());
         self.rec.clipped |= self.rec.level >= CLIP;
@@ -151,7 +151,7 @@ impl LoopcraftApp {
             self.end_take();
             if self.status.is_empty() {
                 let minutes = (self.rec.longest / 60.0) as u64;
-                self.status = format!("The take reached {minutes} minutes, the longest LoopCraft records: it was kept, and recording stopped");
+                self.status = format!("The take reached {minutes} minutes, the longest Aha Downbeat records: it was kept, and recording stopped");
             }
         }
         let key = (self.session.monitor_input, prefs::revision(), self.session.view.settings.is_some(), self.settings.outputs);
@@ -195,7 +195,7 @@ impl LoopcraftApp {
     pub(crate) fn start_capture(&mut self) -> Result<(), String> {
         let file = self.session.take_file().map_err(|e| e.to_string())?;
         self.rec.longest = file.longest();
-        self.recorder.as_mut().ok_or("this version of LoopCraft has no audio input")?.start(file)
+        self.recorder.as_mut().ok_or("this version of Aha Downbeat has no audio input")?.start(file)
     }
 
     /// Settings ▸ Audio ▸ Measure round trip: starts a take and plays the sweep into it.
@@ -205,7 +205,7 @@ impl LoopcraftApp {
             return;
         }
         if self.recorder.is_none() {
-            self.rec.measured = Some(Err("This version of LoopCraft has no audio input".into()));
+            self.rec.measured = Some(Err("This version of Aha Downbeat has no audio input".into()));
             return;
         }
         match self.start_capture() {

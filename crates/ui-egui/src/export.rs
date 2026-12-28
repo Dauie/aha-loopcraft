@@ -185,6 +185,14 @@ pub(crate) fn lamp(ui: &mut Ui, prefix: &str, key: &str, caption: &str, value: &
 
 /// How long and how large the export will be, or why there is nothing to export.
 fn estimate(app: &LoopcraftApp, o: &RenderOptions) -> Result<String, &'static str> {
+    #[cfg(target_arch = "wasm32")]
+    if app.browser_download.is_some() {
+        match (o.format, o.split) {
+            (Format::Ogg, _) => return Err("Ogg Vorbis export is only available in the desktop app"),
+            (Format::Midi, _) | (_, Split::Single) => {}
+            _ => return Err("Choose a single file to export in the browser"),
+        }
+    }
     let seconds = o.seconds(&app.session).map_err(|_| "No loop region is set: mark one in the playlist first")?;
     if seconds <= 0.0 {
         return Err("Nothing to export yet: the playlist is empty");

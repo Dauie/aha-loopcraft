@@ -38,7 +38,7 @@ impl Default for MidirOut {
 
 /// A fresh client: midir gives one away with every connection it makes.
 fn client() -> Result<MidiOutput, String> {
-    MidiOutput::new("LoopCraft").map_err(|e| e.to_string())
+    MidiOutput::new("Aha Downbeat").map_err(|e| e.to_string())
 }
 
 fn send(port: &Port, message: &[u8]) {

@@ -1,8 +1,8 @@
 asset:        loopcraft.icns
-title:        LoopCraft macOS app icon
-author:       LoopCraft contributors
+title:        Aha Downbeat application icon
+author:       Aha Studio contributors
 source:       original work
 license:      MIT OR Apache-2.0
-license-file: assets/app-icon/LICENSE.txt
-added:        2026-10-13 by Claude (agent) for the ArtCraft Team
-notes:        Rendered from loopcraft.svg on Apple's icon grid (16-1024 px) with resvg and packed by cargo xtask icns (packaging/icons.sh).
+license-file: LICENSE-MIT
+added:        2026-12-24 by Aha Studio contributors
+notes:        Application artwork. See LICENSE-APACHE. No trademark rights are granted. Replaces upstream assets/app-icon/loopcraft.icns; prior record (not the new artwork): asset = loopcraft.icns; title = LoopCraft macOS app icon; author = LoopCraft contributors; source = original work; license = MIT OR Apache-2.0; license-file = assets/app-icon/LICENSE.txt; added = 2026-10-13 by Claude (agent) for the ArtCraft Team; notes = Rendered from loopcraft.svg on Apple's icon grid (16-1024 px) with resvg and packed by cargo xtask icns (packaging/icons.sh).

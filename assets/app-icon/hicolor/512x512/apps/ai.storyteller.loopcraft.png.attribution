@@ -1,8 +1,8 @@
 asset:        ai.storyteller.loopcraft.png
-title:        LoopCraft app icon, 512 px (Linux hicolor theme)
-author:       LoopCraft contributors
+title:        Aha Downbeat application icon
+author:       Aha Studio contributors
 source:       original work
 license:      MIT OR Apache-2.0
-license-file: assets/app-icon/LICENSE.txt
-added:        2026-10-13 by Claude (agent) for the ArtCraft Team
-notes:        Rendered from loopcraft.svg with resvg (packaging/icons.sh).
+license-file: LICENSE-MIT
+added:        2026-12-24 by Aha Studio contributors
+notes:        Application artwork. See LICENSE-APACHE. No trademark rights are granted. Replaces upstream assets/app-icon/hicolor/512x512/apps/ai.storyteller.loopcraft.png; prior record (not the new artwork): asset = ai.storyteller.loopcraft.png; title = LoopCraft app icon, 512 px (Linux hicolor theme); author = LoopCraft contributors; source = original work; license = MIT OR Apache-2.0; license-file = assets/app-icon/LICENSE.txt; added = 2026-10-13 by Claude (agent) for the ArtCraft Team; notes = Rendered from loopcraft.svg with resvg (packaging/icons.sh).

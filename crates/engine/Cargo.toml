@@ -9,6 +9,10 @@ rust-version.workspace = true
 [lints]
 workspace = true
 
+[features]
+# The interface crate's native tests exercise browser save state without a browser.
+browser-document-test-support = []
+
 [dependencies]
 loopcraft-dsp = { workspace = true }
 loopcraft-project = { workspace = true }

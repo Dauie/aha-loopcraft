@@ -271,7 +271,7 @@ impl Project {
     pub fn sanitise(&mut self) -> Vec<String> {
         let mut r = Report::default();
         let newer = (self.version > VERSION).then(|| {
-            format!("the file was written by a newer LoopCraft (format {}, this one writes {VERSION}): what this one does not know was left out", self.version)
+            format!("the file was written by a newer Aha Downbeat (format {}, this one writes {VERSION}): what this one does not know was left out", self.version)
         });
         if self.version < 2 {
             // Format 1 named a send by its place among its track's sends: before any send is
@@ -434,7 +434,7 @@ mod tests {
         let mut old: Project = serde_json::from_str(r#"{"tempo": 90, "channels": [{"name": "X"}]}"#).unwrap();
         assert_eq!((old.version, old.sanitise(), old.version), (0, Vec::new(), VERSION));
         let mut newer = Project { version: VERSION + 1, ..Project::default() };
-        assert!(newer.sanitise()[0].contains("newer LoopCraft") && newer.version == VERSION);
+        assert!(newer.sanitise()[0].contains("newer Aha Downbeat") && newer.version == VERSION);
     }
 
     #[test]

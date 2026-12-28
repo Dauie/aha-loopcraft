@@ -24,7 +24,7 @@ use craft::ui::runtime::env::Env;
 use craft::ui::runtime::open::{OpenRequest, request_open};
 use craft::ui::style::TypeRole;
 use egui::Ui;
-use loopcraft_engine::{LINKS, prefs, songs, templates};
+use loopcraft_engine::{prefs, shown_links, songs, templates};
 use serde_json::{Value, json};
 
 use crate::{LoopcraftApp, widgets};
@@ -35,7 +35,7 @@ const COLUMNS: [(&str, &str, f32); 3] = [("start", "START", 0.26), ("recent", "R
 static GRID: [ColumnWidth; 3] = [ColumnWidth::fill(COLUMNS[0].2), ColumnWidth::fill(COLUMNS[1].2), ColumnWidth::fill(COLUMNS[2].2)];
 /// The heading row: the name at the start of the window, the version at its end.
 static HEAD: [ColumnWidth; 2] = [ColumnWidth::fill(1.0), ColumnWidth::Content];
-/// The links of the Learn column, by their id in [`LINKS`]: the manual, the community, the website.
+/// The links of the Learn column, by their id in [`loopcraft_engine::LINKS`], those this edition shows: the manual, the community, the website.
 const LEARN: [&str; 3] = ["help.tutorials", "help.discord", "help.website"];
 
 /// What a line does.
@@ -73,7 +73,7 @@ fn columns() -> [Vec<Entry>; 3] {
     });
 
     let demos = songs::DEMOS.iter().map(|demo| Entry { tall: true, ..entry(demo.title, demo.about, Go::Run("file.openDemo", json!({"name": demo.id}))) });
-    let links = LEARN.iter().filter_map(|id| LINKS.iter().find(|link| link.0 == *id)).map(|(_, label, url)| entry(*label, "", Go::Link(url)));
+    let links = LEARN.iter().filter_map(|id| shown_links().find(|link| link.0 == *id)).map(|(_, label, url)| entry(*label, "", Go::Link(url)));
     [start, recent.collect(), demos.chain(links).collect()]
 }
 
@@ -142,7 +142,7 @@ pub(crate) fn show(app: &mut LoopcraftApp, ui: &mut Ui) {
             widgets::fine().show(ui, |ui, _| {
                 Checkbox::new(Bind::bound(&mut on))
                     .label("Show welcome on start")
-                    .tooltip("Show this window when LoopCraft starts without a project")
+                    .tooltip("Show this window when Aha Downbeat starts without a project")
                     .automation_key("welcome.onStart")
                     .show(ui);
             });
@@ -162,7 +162,7 @@ pub(crate) fn show(app: &mut LoopcraftApp, ui: &mut Ui) {
             column.show(ui, |ui, _| {
                 // The name in the accent display face, the version muted at the end.
                 Grid::new(&HEAD).fill_width().cells(CellAlign::Center).show(ui, |ui, _| {
-                    Text::new("LoopCraft").role(TypeRole::PageTitle).tone(Tone::Accent).show(ui);
+                    Text::new(app.studio_name).role(TypeRole::PageTitle).tone(Tone::Accent).show(ui);
                     Text::new(concat!("Version ", env!("CARGO_PKG_VERSION"))).shade(Shade::Muted).show(ui);
                 });
                 Grid::new(&GRID).fill_width().gap(Gap::Section).cells(CellAlign::Top).show(ui, |ui, _| {

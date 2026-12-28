@@ -42,6 +42,8 @@ mod glyphs;
 mod grid;
 mod in_use;
 mod jobs;
+#[cfg(any(target_arch = "wasm32", test))]
+pub mod keystrokes;
 mod looks;
 mod markerlane;
 mod menus;
@@ -145,7 +147,7 @@ pub trait AudioRecorder {
     }
     /// Input monitoring: passes the live input on (opening the device) until handed `None`.
     fn monitor(&mut self, _to: Option<Monitored>) -> Result<(), String> {
-        Err("this version of LoopCraft cannot pass its input on".into())
+        Err("this version of Aha Downbeat cannot pass its input on".into())
     }
 }
 
@@ -155,7 +157,7 @@ const INPUT_THRESHOLD: f32 = 0.05;
 /// What a copy or cut of ours leaves on the system clipboard: the window system turns Ctrl+V into
 /// a paste only while the clipboard holds something, so copied notes and clips paste back whatever
 /// the clipboard held before.
-pub(crate) const CLIPBOARD_TEXT: &str = "LoopCraft selection";
+pub(crate) const CLIPBOARD_TEXT: &str = "Aha Downbeat selection";
 
 /// A take that began while the song waited for its input, from where the input was first heard:
 /// the wait is not part of the take.
@@ -399,6 +401,7 @@ type MidiSource = Option<(Arc<str>, u8)>;
 struct HeldKey(u8, HeldChannel, Option<f64>, Option<f32>, MidiSource, u64);
 
 pub struct LoopcraftApp {
+    studio_name: &'static str,
     waiting_input: Vec<egui::Event>,
     late_input: bool,
     refresh_clip_hits: bool,
@@ -461,6 +464,8 @@ pub struct LoopcraftApp {
     /// The channel a MIDI keyboard's pitch wheel bent, while it is off its middle, and the MIDI
     /// channel of that wheel.
     bent: Option<(usize, u8)>,
+    #[cfg(target_arch = "wasm32")]
+    keystrokes: keystrokes::Keystrokes,
     /// The engine's commands and the user's scripts with their bindings, the user's shortcuts over
     /// them: what the shortcuts page shows ([`LoopcraftApp::keymap`]) and the runtime fires.
     keymap: Keymap,
@@ -478,6 +483,12 @@ pub struct LoopcraftApp {
     /// once a frame after the UI pass.
     #[cfg(not(target_arch = "wasm32"))]
     file_panels: Option<craft::dialogs::service::FilePanels>,
+    #[cfg(target_arch = "wasm32")]
+    browser_save: Option<BrowserSave>,
+    #[cfg(target_arch = "wasm32")]
+    browser_open: Option<BrowserOpen>,
+    #[cfg(target_arch = "wasm32")]
+    browser_download: Option<BrowserDownload>,
     recorder: Option<Box<dyn AudioRecorder>>,
     pub(crate) plugin_host: Option<Box<dyn PluginHost>>,
     /// Last frame's answer to "should the audio input be captured now?".
@@ -530,6 +541,17 @@ pub struct LoopcraftApp {
     pub(crate) pending: dialogs::Pending,
 }
 
+/// Starts a browser save synchronously (while the click or key is still active). The answer
+/// is `Ok(true)` for a write or download, `Ok(false)` for cancellation, `Err` for a failure.
+#[cfg(target_arch = "wasm32")]
+pub type BrowserSave = fn(Vec<u8>, Box<dyn FnOnce(Result<bool, String>) + Send>);
+#[cfg(target_arch = "wasm32")]
+pub type BrowserSelection = Result<Option<(String, Vec<u8>)>, String>;
+#[cfg(target_arch = "wasm32")]
+pub type BrowserOpen = fn(Box<dyn FnOnce(BrowserSelection) + Send>);
+#[cfg(target_arch = "wasm32")]
+pub type BrowserDownload = fn(&str, &str, &[u8]) -> Result<(), String>;
+
 /// What the commands the desk's keys run say they do: the key's hover text and the hint well's
 /// line while the pointer is on it, and the second line of their menu items' tooltips.
 const COMMAND_HINTS: &[(&str, &str)] = &[
@@ -560,6 +582,12 @@ const COMMAND_HINTS: &[(&str, &str)] = &[
 ];
 
 impl LoopcraftApp {
+    /// Presentation only. The caller selects the launch profile and storage separately.
+    pub fn with_studio_channel(mut self, nightly: bool) -> Self {
+        self.studio_name = if nightly { "Aha Downbeat Nightly" } else { "Aha Downbeat" };
+        self
+    }
+
     /// Show the last update's result once the native window begins drawing.
     #[cfg(not(target_arch = "wasm32"))]
     pub fn show_update_outcome_on_start(&mut self) {
@@ -576,7 +604,7 @@ impl LoopcraftApp {
         let generation = 1;
         let (keymap, catalog, status) = command_tables(catalog_defs(scripts.names(), platform), generation, &prefs, platform);
         let desk = dock::Desk::from_view(&session.view);
-        let app = craft::host::AppInfo { id: "loopcraft", name: "LoopCraft", version: env!("CARGO_PKG_VERSION") };
+        let app = craft::host::AppInfo { id: "loopcraft", name: "Aha Downbeat", version: env!("CARGO_PKG_VERSION") };
         LoopcraftApp {
             #[cfg(not(target_arch = "wasm32"))]
             updates: Default::default(),
@@ -593,6 +621,7 @@ impl LoopcraftApp {
             plugins_held: Held::default(),
             piano: piano::View::default(),
             playlist: playlist::View::default(),
+            studio_name: "Aha Downbeat",
             waiting_input: Vec::new(),
             late_input: false,
             refresh_clip_hits: false,
@@ -646,9 +675,26 @@ impl LoopcraftApp {
             file_settings: Default::default(),
             script_prompt: Default::default(),
             pick: None,
+            #[cfg(target_arch = "wasm32")]
+            browser_save: None,
+            #[cfg(target_arch = "wasm32")]
+            keystrokes: Default::default(),
+            #[cfg(target_arch = "wasm32")]
+            browser_open: None,
+            #[cfg(target_arch = "wasm32")]
+            browser_download: None,
             dialogs: craft::ui::dialog::DialogHost::new(),
             pending: Default::default(),
         }
+    }
+
+    /// Use browser pickers for project files and a download for completed exports.
+    #[cfg(target_arch = "wasm32")]
+    pub fn with_browser_files(mut self, save: BrowserSave, open: BrowserOpen, download: BrowserDownload) -> Self {
+        self.browser_save = Some(save);
+        self.browser_open = Some(open);
+        self.browser_download = Some(download);
+        self
     }
 
     /// For hosts that open the window without decorations: LoopCraft draws its own title bar.
@@ -783,6 +829,8 @@ impl LoopcraftApp {
     /// input requests. Both the window and the eframe harness use `raw_input_hook` once per
     /// frame. The perf rig drives the context directly and calls this method itself.
     pub fn before_input(&mut self, ctx: &egui::Context, raw: &mut egui::RawInput) {
+        #[cfg(target_arch = "wasm32")]
+        self.keystrokes.hand_over(ctx, raw, keystrokes::Place::of(ctx));
         let platform = craft::keymap::egui::platform(ctx);
         embed::before_input(ctx, |output| {
             for fired in output.fired.iter() {
@@ -1008,7 +1056,7 @@ impl LoopcraftApp {
     fn record_audio(&mut self) {
         if self.session.record_audio && self.recorder.is_none() {
             self.exec("options.recordAudio", json!({"on": false}));
-            self.status = "Recording audio needs an audio input: it is not available in this version of LoopCraft".into();
+            self.status = "Recording audio needs an audio input: it is not available in this version of Aha Downbeat".into();
         }
         // A cancelled recording lets its take go, and its file with it.
         if std::mem::take(&mut self.session.live.cancelled)
@@ -1170,6 +1218,17 @@ impl LoopcraftApp {
         }
     }
 
+    /// Closing the browser tab risks both unsaved edits and writes that have not finished.
+    #[cfg(any(target_arch = "wasm32", test))]
+    pub(crate) fn browser_leave_at_risk(&self) -> bool {
+        self.session.dirty || self.pending.has_browser_save()
+    }
+
+    #[cfg(target_arch = "wasm32")]
+    fn update_leave_warning(&self) {
+        craft::quit::web::hold_leave(self.browser_leave_at_risk());
+    }
+
     /// [`Self::invoke`] with parameters (an object) that are known already: a path among them is
     /// not asked for.
     pub(crate) fn invoke_with(&mut self, id: &str, mut params: Value) {
@@ -1193,6 +1252,14 @@ impl LoopcraftApp {
             || id.starts_with("file.newFromTemplate")
             || id.starts_with("file.openDemo")
             || (id == "file.importMidi" && params["mode"] == "newProject");
+        // The browser write belongs to this project, even if it now looks clean. Recheck all
+        // of the replacement guards once the write has answered.
+        #[cfg(any(target_arch = "wasm32", test))]
+        if discards && self.pending.has_browser_save() {
+            self.pending.wait_for_browser_save(id, params);
+            self.status = "Waiting for the project save to finish".into();
+            return;
+        }
         // So does anything that would leave a render in the background behind.
         if discards && self.session.jobs.busy() {
             dialogs::ask_jobs(self, id, params);
@@ -1961,6 +2028,8 @@ impl eframe::App for LoopcraftApp {
         }
         // The system's own close button gets the same question as File > Exit.
         embed::logic(ctx, || dialogs::close_requested(self));
+        #[cfg(target_arch = "wasm32")]
+        self.update_leave_warning();
     }
 
     fn ui(&mut self, ui: &mut egui::Ui, frame: &mut eframe::Frame) {
@@ -1969,6 +2038,9 @@ impl eframe::App for LoopcraftApp {
         #[cfg(target_arch = "wasm32")]
         let _ = frame;
         self.frame(ui);
+        // A visible edit or save can change the leave decision after logic.
+        #[cfg(target_arch = "wasm32")]
+        self.update_leave_warning();
         // The picks this pass asked for go to the native panels, and their answers and replace
         // questions come back to the app's dialog host, over the root window.
         #[cfg(not(target_arch = "wasm32"))]

@@ -6,14 +6,15 @@ WebGL2 as the fallback. It is a static site (one `.wasm`, its generated loader, 
 the icon); nothing is uploaded anywhere. There is no hand-written JavaScript: trunk generates the
 loader, and everything else is Rust.
 
-It is a minimal shell today. What it does and doesn't do:
+The browser edition uses its own file pickers. What it does and doesn't do:
 
 | Desktop | Web |
 |---|---|
 | `LoopcraftApp` in a native window | the same `LoopcraftApp` on a `<canvas>` |
 | cpal output stream pulling from the renderer | Web Audio pulling from the same renderer (`src/audio.rs`) |
 | `--demo` | `?demo` in the URL |
-| file dialogs through the host's file service (`craft_host::Files`): open, save, import, export | **not yet**: menu items that need a file do nothing, so work can't be saved |
+| file dialogs through the host's file service (`craft_host::Files`): open, save, import, export | open and save `.loopproj`; download single-file WAV, FLAC, MP3 and MIDI exports |
+| zipped project packages, sample import, folder and Ogg Vorbis export | desktop only |
 | a project path on the command line | **not yet** |
 | `--control <port>`, MCP | **no**: a browser can't listen on a socket |
 
@@ -57,9 +58,14 @@ callback does on the desktop. Two things to know:
   isn't used (AGENTS.md: no JavaScript). The lock on the renderer is taken with `try_lock`, and the
   callback plays silence rather than wait.
 
-## What to build next
+## Saving work
 
-1. Open and import: a browser `craft_host::Files` service can hand over a picked file's bytes, but
-   `file.open` and the importers take paths, so the engine needs byte-based entry points first.
-2. Save and export as browser downloads, and autosave to browser storage.
-3. Audio in a worklet.
+The browser asks before leaving the page with unsaved changes or a save still in progress. There is
+no browser autosave. Save opens the browser's own save picker where available. New, Open and Exit
+wait for a pending write to finish, then check whether the current project still needs saving.
+Cancelling the picker or a failed write does not mark the project saved. In other browsers, Save starts a download; the editor cannot tell if the
+browser later cancels it. Exports are separate downloads and do not count as saving the project.
+
+A `.loopproj` file holds the project, not its external samples or plugins. The browser cannot load
+those from desktop file paths. Projects larger than 64 MiB and long audio renders are refused to
+limit browser memory use.

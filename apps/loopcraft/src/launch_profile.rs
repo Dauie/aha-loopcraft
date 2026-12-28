@@ -35,11 +35,11 @@ pub fn failure_message(error: &ProfileError) -> String {
         ProfileError::PortableModeUnsupported { marker, path } => {
             let folder = path.parent().unwrap_or(path);
             format!(
-                "Nightly builds keep their settings in a profile of their own and cannot run in portable mode. Delete {marker} from {} and start LoopCraft Nightly again.",
+                "Nightly builds keep their settings in a profile of their own and cannot run in portable mode. Delete {marker} from {} and start Aha Downbeat Nightly again.",
                 folder.display()
             )
         }
-        _ => "LoopCraft could not prepare its profile and has not started.".to_owned(),
+        _ => "Aha Downbeat could not prepare its profile and has not started.".to_owned(),
     };
     format!("{advice}\n\nDetails: {error}")
 }

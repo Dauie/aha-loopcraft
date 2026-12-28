@@ -217,7 +217,7 @@ impl RenderOptions {
     }
 
     /// What plays and, for the loop region, from which tick to which.
-    fn span(&self, s: &Session) -> Result<(PlayMode, Option<(u32, u32)>)> {
+    pub(crate) fn span(&self, s: &Session) -> Result<(PlayMode, Option<(u32, u32)>)> {
         match self.mode {
             Range::Song => Ok((PlayMode::Song, None)),
             Range::Auto if !s.project.clips.is_empty() => Ok((PlayMode::Song, None)),
@@ -241,7 +241,7 @@ impl RenderOptions {
     }
 
     /// The longest tail a render under these options has, in seconds.
-    fn tail_secs(&self) -> f32 {
+    pub(crate) fn tail_secs(&self) -> f32 {
         if self.tail_mode == Tail::Cut { 0.0 } else { self.tail }
     }
 
@@ -509,7 +509,7 @@ pub(crate) fn open_zip(s: &mut Session, p: &Value, limit: u64) -> Result<Value> 
     let io = |e: &dyn std::fmt::Display| Error::Io(format!("{path}: {e}"));
     let bytes = read_package(Path::new(path), limit).map_err(|e| io(&e))?;
     let mut archive = zip::open_validated(&bytes).map_err(|e| io(&e))?;
-    let json = archive.read(PROJECT_ENTRY).map_err(|e| io(&e))?.ok_or_else(|| io(&format_args!("not a LoopCraft package (no {PROJECT_ENTRY} inside)")))?;
+    let json = archive.read(PROJECT_ENTRY).map_err(|e| io(&e))?.ok_or_else(|| io(&format_args!("not an Aha Downbeat package (no {PROJECT_ENTRY} inside)")))?;
     let mut project: Project = serde_json::from_slice(&json).map_err(|e| io(&format_args!("the packaged project is damaged: {e}")))?;
     drop(json);
     let stem = Path::new(path).file_stem().and_then(|n| n.to_str()).unwrap_or("package");

@@ -20,6 +20,10 @@ pub mod audioedit;
 pub mod autoedit;
 pub mod autosave;
 pub mod bounce;
+#[cfg(any(target_arch = "wasm32", test, feature = "browser-document-test-support"))]
+pub mod browser_document;
+#[cfg(any(target_arch = "wasm32", test))]
+pub mod browser_export;
 pub mod catalog;
 mod chansettings;
 mod chanstate;
@@ -115,15 +119,23 @@ pub static COMMANDS: std::sync::LazyLock<Vec<Command>> = std::sync::LazyLock::ne
 pub const PROJECT_EXTENSION: &str = "loopproj";
 
 pub const LINKS: &[(&str, &str, &str)] = &[
-    ("help.discord", "Join us on Discord", "https://discord.gg/artcraft"),
-    ("help.website", "LoopCraft website", "https://getartcraft.com/apps/loopcraft"),
-    ("help.artcraft", "ArtCraft", "https://getartcraft.com/"),
-    ("help.apps", "All Crafting Apps", "https://getartcraft.com/apps"),
-    ("help.github", "LoopCraft on GitHub", "https://github.com/storytold/loopcraft"),
-    ("help.index", "Help index", "https://github.com/storytold/loopcraft#readme"),
-    ("help.whatsNew", "What's new", "https://github.com/storytold/loopcraft/releases"),
-    ("help.tutorials", "Tutorials", "https://github.com/storytold/loopcraft/tree/main/docs/manual"),
+    ("help.discord", "Upstream: ArtCraft Discord", "https://discord.gg/artcraft"),
+    ("help.website", "Original LoopCraft website", "https://getartcraft.com/apps/loopcraft"),
+    ("help.artcraft", "Upstream: ArtCraft", "https://getartcraft.com/"),
+    ("help.apps", "Upstream: All Crafting Apps", "https://getartcraft.com/apps"),
+    ("help.github", "Original LoopCraft source", "https://github.com/storytold/loopcraft"),
+    ("help.index", "Original Aha Downbeat help", "https://github.com/storytold/loopcraft#readme"),
+    ("help.whatsNew", "Upstream: What's new", "https://github.com/storytold/loopcraft/releases"),
+    ("help.tutorials", "Original Aha Downbeat tutorials", "https://github.com/storytold/loopcraft/tree/main/docs/manual"),
 ];
+
+/// Community, shop window and release pages: left out of the browser edition.
+const NOT_IN_BROWSER: [&str; 4] = ["help.discord", "help.artcraft", "help.apps", "help.whatsNew"];
+
+/// The [`LINKS`] this edition shows.
+pub fn shown_links() -> impl Iterator<Item = &'static (&'static str, &'static str, &'static str)> {
+    LINKS.iter().filter(|link| !cfg!(target_arch = "wasm32") || !NOT_IN_BROWSER.contains(&link.0))
+}
 
 /// The most bytes read from one file: more is no project, sample or SoundFont, and may not fit in memory.
 const MAX_FILE_BYTES: u64 = 1 << 31;

@@ -1,8 +1,8 @@
 asset:        favicon.svg
-title:        LoopCraft web app icon (favicon)
-author:       LoopCraft contributors
+title:        Aha Downbeat web icon
+author:       Aha Studio contributors
 source:       original work
 license:      MIT OR Apache-2.0
-license-file: assets/app-icon/LICENSE.txt
-added:        2026-10-13 by Claude (agent) for the ArtCraft Team
-notes:        Copy of assets/app-icon/loopcraft-small.svg (packaging/icons.sh).
+license-file: LICENSE-MIT
+added:        2026-12-24 by Aha Studio contributors
+notes:        Web favicon copied from assets/app-icon/loopcraft-small.svg. See LICENSE-APACHE. No trademark rights are granted. Replaces upstream apps/loopcraft-web/favicon.svg; prior record (not the new artwork): asset = favicon.svg; title = LoopCraft web app icon (favicon); author = LoopCraft contributors; source = original work; license = MIT OR Apache-2.0; license-file = assets/app-icon/LICENSE.txt; added = 2026-10-13 by Claude (agent) for the ArtCraft Team; notes = Copy of assets/app-icon/loopcraft-small.svg (packaging/icons.sh).
