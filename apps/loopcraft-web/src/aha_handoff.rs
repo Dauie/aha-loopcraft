@@ -1,5 +1,5 @@
 //! Announce input only after WebRunner::start and paint only from the renderer.
-use eframe::{egui_wgpu, wgpu};
+use eframe::{egui, egui_wgpu, wgpu};
 use std::cell::Cell;
 
 #[derive(Clone, Copy, PartialEq, Eq)]
