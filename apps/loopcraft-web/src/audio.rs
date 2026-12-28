@@ -51,8 +51,10 @@ pub fn start(document: &Document, renderer: Arc<Mutex<Renderer>>) -> Result<(), 
     let resume = Closure::<dyn FnMut()>::new(move || {
         let _ = context.resume();
     });
-    for event in ["pointerdown", "keydown"] {
-        document.add_event_listener_with_callback(event, resume.as_ref().unchecked_ref())?;
+    // In the capture phase: the canvas stops these events before they bubble up to the document.
+    // A browser may count only the later `mousedown` or `touchend` as the user's permission.
+    for event in ["pointerdown", "mousedown", "touchend", "keydown"] {
+        document.add_event_listener_with_callback_and_bool(event, resume.as_ref().unchecked_ref(), true)?;
     }
     resume.forget();
     Ok(())
